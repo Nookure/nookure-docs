@@ -71,8 +71,59 @@ warn:
 
 ### Automatic Sanction Rollback on Unwarn
 :::tip[Smart Rollback]
-If a staff member revokes a warning using `/unwarn`, NookureStaff tracks the specific sanction triggered by that escalation step and automatically pardons it!
+If a staff member revokes a warning using `/unwarn`, NookureStaff tracks the specific sanction triggered by that escalation step and automatically pardons it — and automatically cancels any pending escalations linked to that warning!
 :::
+
+---
+
+## Highstaff Escalation Approval
+
+Servers often allow junior staff (such as Helpers or Trial Moderators) to issue `/warn`, without letting them automatically trigger severe punishments like `tempban` or `ban`.
+
+When `warn.escalation-approval.enabled` is set to `true` in `plugins/NookureStaff/punishment/config.yml`, NookureStaff checks the issuing staff member's permissions before executing an escalated sanction:
+
+<Steps>
+1. **Permission check**: If the staff member who issued the warning has the permission for the resulting sanction type (e.g., `nookure.staff.tempban` for a `tempban`, `nookure.staff.ban` for a `ban`, `nookure.staff.tempmute` for a `tempmute`, etc.), or holds `nookure.staff.warn.escalation.auto` / `nookure.staff.admin`, the escalation is applied immediately.
+2. **Queued as pending**: If the staff member lacks permission for the escalated sanction, the consequence is saved as a **Pending Escalation** (`PENDING`) instead of being applied immediately.
+3. **Mandatory evidence gate**: If `require-evidence-before-approval: true` and the triggering warning requires evidence (`requiresEvidence = true`), approval is **blocked** until the staff member uploads evidence via `/evidence` or Akko. Once evidence is attached, online highstaff and Akko sessions receive a real-time notification that the escalation is ready for review.
+4. **Highstaff review (Minecraft or Akko)**:
+   - **Approve**: Applies the escalated sanction immediately. Temporary durations (e.g. `tempban 3d`) start counting from the moment of **approval**, and the sanction remains linked to the triggering warning so `/unwarn` still rolls it back automatically. Admins with `nookure.staff.warn.escalation.approve.force` (or `nookure.staff.admin`) can optionally bypass the missing-evidence block using `--force`.
+   - **Reject**: Dismisses the pending escalation (`REJECTED`) with an optional note. The original warning stays active (use `/unwarn` separately if the warning itself should be revoked).
+</Steps>
+
+### Configuration
+
+```yaml title="plugins/NookureStaff/punishment/config.yml"
+warn:
+  escalation-approval:
+    # Queue escalations for highstaff approval when staff lacks permission for the resulting sanction.
+    enabled: true
+    # Block approval until mandatory evidence is uploaded for the triggering warning (unless --force is used).
+    require-evidence-before-approval: true
+    # Notify online highstaff when a pending escalation is ready for review.
+    notify-on-ready: true
+    # Notify the requesting staff member when their escalation is approved or rejected.
+    notify-staff-on-decision: true
+```
+
+### Managing Pending Escalations in Minecraft
+
+Highstaff can review pending escalations either through the interactive Pebble GUI or via chat commands:
+
+```bash
+/escalations                              # Opens the interactive Pending Escalations GUI
+/escalations list [page]                  # Paginated chat list with clickable [Info], [Approve], [Reject] buttons
+/escalations info <id>                    # Shows full warn details, evidence count, and action buttons
+/escalations review <id>                  # Opens the Review & Confirm GUI for a specific escalation
+/escalations approve <id> [--force] [note]
+/escalations reject <id> [reason]
+```
+
+### Managing Pending Escalations in Akko
+
+Staff connected to the **Akko** web dashboard with `nookure.staff.warn.escalation.view` or `nookure.staff.warn.escalation.approve` receive:
+- A **Pending Notifications** panel in the top bar with a live counter badge to inspect evidence, approve (or force-approve), and reject pending escalations.
+- **Real-time toasts** whenever a pending escalation becomes ready for review or a new sanction is issued.
 
 ---
 

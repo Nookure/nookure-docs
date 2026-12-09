@@ -19,6 +19,11 @@ NookureStaff provides a dedicated event bus managed by `EventManager` (`com.nook
 | `PunishmentCreatedEvent` | `com.nookure.staff.api.event.punishment` | Fired when any sanction (Ban, Mute, Warn, Kick) is created. |
 | `PunishmentEvidenceAddedEvent` | `com.nookure.staff.api.event.punishment` | Fired when evidence URL/link is attached to an existing sanction. |
 | `PunishmentPardonedEvent` | `com.nookure.staff.api.event.punishment` | Fired when a sanction is unbanned, unmuted, or pardoned. |
+| `EscalationPendingCreatedEvent` | `com.nookure.staff.api.event.punishment` | Fired when a warn escalation is queued for highstaff approval. |
+| `EscalationReadyEvent` | `com.nookure.staff.api.event.punishment` | Fired when evidence is uploaded for a warning that has a pending escalation, making it ready for review. |
+| `EscalationApprovedEvent` | `com.nookure.staff.api.event.punishment` | Fired when a pending escalation is approved and its resulting sanction is applied. |
+| `EscalationRejectedEvent` | `com.nookure.staff.api.event.punishment` | Fired when a pending escalation is rejected by highstaff. |
+| `EscalationCancelledEvent` | `com.nookure.staff.api.event.punishment` | Fired when a pending escalation is automatically cancelled (e.g., via `/unwarn` or evidence expiration). |
 
 ---
 

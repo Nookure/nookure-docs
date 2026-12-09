@@ -29,6 +29,7 @@ import ComparisonIcon from '../../../components/ComparisonIcon.astro';
 | **Multi-Server Sync (Redis, Encrypted PM, MySQL)** | <ComparisonIcon included /> | <ComparisonIcon included /> |
 | **Web Viewer (Beta) via Akko WebSockets** | <ComparisonIcon /> | <ComparisonIcon included /> |
 | **Punishments & Sanctions Suite** | <ComparisonIcon /> | <ComparisonIcon included /> |
+| **Warn Escalation Approvals (`/escalations` & Akko)** | <ComparisonIcon /> | <ComparisonIcon included /> |
 | **Alt Account Detection & Approvals (`/dupeip`)** | <ComparisonIcon /> | <ComparisonIcon included /> |
 | **Mandatory Evidence Policy & S3 Uploads (`/evidence`)** | <ComparisonIcon /> | <ComparisonIcon included /> |
 | **Inventory Rollback Engine (`/rollback`)** | <ComparisonIcon /> | <ComparisonIcon included /> |
@@ -46,14 +47,14 @@ import ComparisonIcon from '../../../components/ComparisonIcon.astro';
 Connects your Minecraft servers to the **Akko** real-time WebSocket web dashboard:
 - **Live Server Telemetry**: Streams TPS, MSPT, RAM usage, CPU load, and online staff/player states.
 - **Remote Moderation & Auditing**: Query action logs and punishment history directly from the browser.
-- **Remote Sanctions & Evidence**: Issue punishments, attach evidence, and receive real-time sanction broadcasts over WebSockets.
+- **Remote Sanctions, Evidence & Escalation Approvals**: Issue punishments, attach evidence, review pending warn escalations from the top-bar notifications panel, and receive real-time toast alerts over WebSockets.
 - **Permission-Aware Multicast & Auth**: `/akko auth <key>` session authentication with permission-grouped packet broadcasting.
 
 ### 2. Punishments & Sanctions Suite
 A complete, network-ready moderation framework:
 - **Full Sanction Types**: Permanent and temporary Bans, IP-Bans, Mutes, IP-Mutes, Warnings, and Kicks with silent (`-s`) support and Velocity proxy pre-login enforcement.
 - **Interactive `/punish` GUI**: Visual player selector, sanction type menu, material-icon templates, and confirmation dialogs to prevent accidental sanctions.
-- **Warning Auto-Escalation**: Categorized warnings with decay timers, automatic escalation ladders, and smart sanction rollback on `/unwarn`.
+- **Warning Auto-Escalation & Highstaff Approvals**: Categorized warnings with decay timers, automatic escalation ladders, smart sanction rollback on `/unwarn`, and configurable highstaff approval queues (`/escalations` GUI/commands & Akko) when staff lack permission for the resulting sanction — with mandatory evidence gating before approval.
 - **Mandatory Evidence Policy & S3 Uploads**: Rank-based evidence deadlines with auto-pardon enforcement, `/evidence` management, and presigned URL uploads for AWS S3, MinIO, and Cloudflare R2.
 - **Alt Account Management (`/dupeip`)**: Automatic IP-to-account linking, clickable join alerts (`[Approve]` / `[Ban]`), and staff approval workflows.
 - **Granular Pardon & Protection**: Separate permissions for pardoning or removing evidence created by other staff (`nookure.staff.punishments.pardon.others`, `nookure.staff.evidence.remove.others`), plus self/staff IP-punish protection.

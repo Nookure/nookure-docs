@@ -80,6 +80,18 @@ warn:
         '2':
           - tempmute 1h Chat flood (2nd offense)
 
+  # Configuration for requiring highstaff approval on warn escalations when staff lacks sanction permissions.
+  escalation-approval:
+    # When enabled, escalations triggered by staff lacking the resulting sanction permission
+    # (and without nookure.staff.warn.escalation.auto or nookure.staff.admin) are queued for approval.
+    enabled: false
+    # Block approval while the triggering warning still requires evidence, unless forced with --force.
+    require-evidence-before-approval: true
+    # Notify online highstaff when a pending escalation is queued or becomes ready after evidence upload.
+    notify-on-ready: true
+    # Notify the staff member who issued the warning when their pending escalation is approved or rejected.
+    notify-staff-on-decision: true
+
 # Mandatory evidence requirement policy by staff tier and sanction type.
 evidence-requirement:
   # Whether mandatory evidence policy is enabled.
@@ -211,4 +223,11 @@ loginScreen:
     <gray>Expires:</gray> <white>{expiration}</white>
     
     <aqua>Appeal your ban at: <underlined>https://discord.gg/nookure</underlined></aqua>
+
+escalation-queued-notice: "{prefix} <yellow>Escalation <gold>#{id}</gold> (<white>{sanction}</white> for <white>{target}</white>) was queued for highstaff approval.</yellow>"
+escalation-queued-evidence-notice: "{prefix} <yellow>Escalation <gold>#{id}</gold> (<white>{sanction}</white> for <white>{target}</white>) is pending approval and <red>blocked until evidence is uploaded</red> for warn <white>#{warn_id}</white>.</yellow>"
+escalation-ready-highstaff-notify: "{prefix} <gold>Escalation #{id}</gold> <gray>is ready for approval:</gray> <red>{sanction}</red> <gray>on</gray> <yellow>{target}</yellow> <gray>(by {staff}, {category} warn #{warn_id}).</gray>"
+escalation-approved-success: "{prefix} <green>Approved escalation <white>#{id}</white>. Applied <yellow>{sanction}</yellow> to <white>{target}</white> (Punishment #{punishment_id}).</green>"
+escalation-rejected-success: "{prefix} <yellow>Rejected escalation <white>#{id}</white> for <white>{target}</white>. The original warning remains active.</yellow>"
+escalation-requires-evidence-error: "{prefix} <red>Cannot approve escalation #{id}: warning #{warn_id} still requires evidence. Upload evidence first or use <white>--force</white> if permitted.</red>"
 ```

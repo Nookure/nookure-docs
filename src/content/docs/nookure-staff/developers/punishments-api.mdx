@@ -180,6 +180,39 @@ punishmentRepository.findActiveBan(targetUuid, targetIp).thenAccept(banOpt -> {
 
 ---
 
+## Pending Warn Escalations (`PendingEscalationService`)
+
+When `warn.escalation-approval.enabled` is active, use `PendingEscalationService` to query, approve, reject, or cancel pending warn escalations programmatically:
+
+```java
+import com.nookure.staff.api.punishment.repository.EscalationQueryFilter;
+import com.nookure.staff.api.punishment.service.PendingEscalationService;
+
+PendingEscalationService escalationService = injector.getInstance(PendingEscalationService.class);
+
+// Query pending escalations (page 0, page size 20)
+escalationService.query(EscalationQueryFilter.pendingOnly(), 0, 20).thenAccept(pagedList -> {
+    pagedList.getList().forEach(esc -> {
+        logger.info("Pending escalation #" + esc.getId() + " (" + esc.getSanctionType() + ")");
+    });
+});
+
+// Approve a pending escalation (forceWithoutEvidence = false)
+escalationService.approve(42L, highStaffModel, highStaffModel.getName(), "Evidence verified", false)
+    .thenAccept(result -> {
+        if (result.success()) {
+            logger.info("Applied sanction #" + result.resultingPunishment().getId());
+        } else {
+            logger.warning("Approval failed (" + result.code() + "): " + result.errorMessage());
+        }
+    });
+
+// Reject a pending escalation (original warning remains active)
+escalationService.reject(42L, highStaffModel, highStaffModel.getName(), "Insufficient proof");
+```
+
+---
+
 ## `PunishmentType` Reference
 
 | Enum Constant | Category | Temporary? |
