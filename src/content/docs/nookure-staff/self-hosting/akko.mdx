@@ -95,21 +95,13 @@ Once started, the editor is accessible on port `8080` of your host.
 
 ## Reverse Proxy & HTTPS
 
-In production, place the Akko container behind a reverse proxy with HTTPS — such as **Caddy**, **Nginx**, **Traefik**, or **Cloudflare Tunnel**.
+In production, place the Akko container behind a reverse proxy with HTTPS — such as **Nginx**, **Caddy**, **Traefik**, or **Cloudflare Tunnel**.
 
 :::caution[Avoid Mixed Content Errors]
 If the Akko web editor is served over `https://`, your `DAIANA_HOST` **must** also use `wss://` (or `https://`). Modern browsers block insecure `ws://` or `http://` connections from HTTPS pages (mixed content).
 :::
 
 <Tabs>
-  <TabItem label="Caddy">
-    ```text title="Caddyfile"
-    akko.example.com {
-        reverse_proxy 127.0.0.1:8080
-    }
-    ```
-  </TabItem>
-
   <TabItem label="Nginx">
     ```nginx title="/etc/nginx/sites-available/akko.example.com.conf"
     server {
@@ -140,6 +132,95 @@ If the Akko web editor is served over `https://`, your `DAIANA_HOST` **must** al
         }
     }
     ```
+  </TabItem>
+
+  <TabItem label="Caddy">
+    ```text title="Caddyfile"
+    akko.example.com {
+        reverse_proxy 127.0.0.1:8080
+    }
+    ```
+  </TabItem>
+
+  <TabItem label="Traefik">
+    **Option A: Docker Labels (`compose.yml`)**
+
+    Attach the Akko container to your external Traefik network and configure routing via Docker labels (no host `ports` mapping required):
+
+    ```yaml title="compose.yml"
+    services:
+      akko:
+        image: ghcr.io/nookure/nookure-staff-akko:latest
+        container_name: akko-editor
+        restart: unless-stopped
+        environment:
+          DAIANA_HOST: wss://daiana.example.com
+        networks:
+          - proxy
+        labels:
+          - "traefik.enable=true"
+          - "traefik.http.routers.akko.rule=Host(`akko.example.com`)"
+          - "traefik.http.routers.akko.entrypoints=websecure"
+          - "traefik.http.routers.akko.tls.certresolver=letsencrypt"
+          - "traefik.http.services.akko.loadbalancer.server.port=80"
+
+    networks:
+      proxy:
+        external: true
+    ```
+
+    **Option B: Dynamic Configuration (File Provider)**
+
+    If you manage routes with Traefik's file provider, add a dynamic config file:
+
+    ```yaml title="dynamic/akko.yml"
+    http:
+      routers:
+        akko:
+          rule: "Host(`akko.example.com`)"
+          entryPoints:
+            - websecure
+          service: akko
+          tls:
+            certResolver: letsencrypt
+
+      services:
+        akko:
+          loadBalancer:
+            servers:
+              # Use http://akko:80 if Traefik and Akko share a Docker network
+              - url: "http://127.0.0.1:8080"
+    ```
+
+    Adjust the `proxy` network name, `websecure` entrypoint, and `letsencrypt` certificate resolver to match your Traefik configuration.
+  </TabItem>
+
+  <TabItem label="Cloudflare Tunnel">
+    Run `cloudflared` alongside Akko in Docker Compose to expose the editor over HTTPS without opening any inbound ports on your server:
+
+    ```yaml title="compose.yml"
+    services:
+      akko:
+        image: ghcr.io/nookure/nookure-staff-akko:latest
+        container_name: akko-editor
+        restart: unless-stopped
+        environment:
+          DAIANA_HOST: wss://daiana.example.com
+
+      cloudflared:
+        image: cloudflare/cloudflared:latest
+        container_name: akko-cloudflared
+        restart: unless-stopped
+        command: tunnel --no-autoupdate run
+        environment:
+          TUNNEL_TOKEN: <your-cloudflare-tunnel-token>
+        depends_on:
+          - akko
+    ```
+
+    Then in the **Cloudflare Zero Trust** dashboard (**Networks → Tunnels → Your Tunnel → Public Hostname**), add a route pointing:
+    - **Domain**: `akko.example.com`
+    - **Service**: `http://akko:80` *(or `http://127.0.0.1:8080` if running `cloudflared` directly on the host)*
   </TabItem>
 </Tabs>
 
