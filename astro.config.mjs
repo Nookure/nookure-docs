@@ -74,6 +74,7 @@ export default defineConfig({
 						{
 							label: 'Self-Hosting',
 							items: [
+								{ label: 'Akko (Web Editor)', slug: 'nookure-staff/self-hosting/akko' },
 								{ label: 'Daiana (WebSocket Relay)', slug: 'nookure-staff/self-hosting/daiana' },
 							],
 						},

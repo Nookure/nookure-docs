@@ -1,0 +1,180 @@
+---
+title: Self-Hosting Akko (Web Editor)
+description: How to self-host the NookureStaff+ web editor (Akko) with Docker, runtime environment configuration, reverse proxy HTTPS setup, and plugin integration.
+sidebar:
+  badge:
+    text: Plus
+    variant: danger
+---
+
+import { Steps, Tabs, TabItem } from '@astrojs/starlight/components';
+
+**Akko** is the real-time web editor and dashboard for **NookureStaff+**. Self-hosting Akko with Docker lets you serve the web editor under your own domain alongside your own self-hosted [Daiana](/nookure-staff/self-hosting/daiana/) WebSocket relay instance.
+
+---
+
+## Official Docker Image
+
+| Property | Details |
+| :--- | :--- |
+| **Registry** | `ghcr.io/nookure/nookure-staff-akko:latest` |
+| **Version Tags** | Semantic version tags are also published (e.g., `ghcr.io/nookure/nookure-staff-akko:vX.Y.Z`) |
+| **Architectures** | Native multi-architecture image supporting `linux/amd64` and `linux/arm64` (x86_64 servers, ARM64, Oracle Cloud, Raspberry Pi) |
+| **Base Image & Port** | Built on `nginx:alpine`, serving the static SPA on internal port `80` |
+
+---
+
+## Runtime Environment Variables
+
+| Variable | Required | Default | Description |
+| :--- | :--- | :--- | :--- |
+| `DAIANA_HOST` | **Required** | `wss://daiana.nookure.com` *(fallback)* | WebSocket/HTTP URL of your self-hosted Daiana relay server. |
+| `VITE_DAIANA_HOST` | Optional | *(alias)* | Accepted as an alias for `DAIANA_HOST`. |
+
+:::caution[Why `DAIANA_HOST` Is Required]
+Although the container falls back to `wss://daiana.nookure.com` if omitted, Nookure's hosted relay enforces **CORS** and will reject requests from external domains. When self-hosting Akko, you **must** set `DAIANA_HOST` to your own [self-hosted Daiana instance](/nookure-staff/self-hosting/daiana/) with CORS configured for your Akko domain (`ENABLE_CORS=true` and `CORS_ORIGINS=https://akko.example.com`).
+:::
+
+:::note[No Image Rebuild Needed]
+`DAIANA_HOST` is applied at container startup by generating `/env-config.js` at runtime (served with caching disabled). You can switch Daiana instances simply by updating the environment variable and restarting the container — no image rebuild is required.
+:::
+
+---
+
+## Deployment
+
+### Prerequisites
+
+- **Docker** (and optionally **Docker Compose**)
+- A [self-hosted Daiana instance](/nookure-staff/self-hosting/daiana/) with CORS enabled for your Akko origin
+
+<Tabs>
+  <TabItem label="Docker Compose (Recommended)">
+    Create a `compose.yml` file:
+
+    ```yaml title="compose.yml"
+    services:
+      akko:
+        image: ghcr.io/nookure/nookure-staff-akko:latest
+        container_name: akko-editor
+        restart: unless-stopped
+        ports:
+          - "8080:80"
+        environment:
+          DAIANA_HOST: wss://daiana.example.com
+    ```
+
+    Start the container:
+
+    ```bash
+    docker compose up -d
+    ```
+
+    :::tip[Local Reverse Proxy Binding]
+    If you expose Akko through a reverse proxy on the same host (such as Nginx or Caddy), bind the port to localhost (`"127.0.0.1:8080:80"`) so plain HTTP is not exposed directly on your public IP.
+    :::
+  </TabItem>
+
+  <TabItem label="Docker CLI (docker run)">
+    ```bash
+    docker run -d \
+      --name akko-editor \
+      --restart unless-stopped \
+      -p 8080:80 \
+      -e DAIANA_HOST=wss://daiana.example.com \
+      ghcr.io/nookure/nookure-staff-akko:latest
+    ```
+
+    Replace `wss://daiana.example.com` with the URL of your self-hosted Daiana relay.
+  </TabItem>
+</Tabs>
+
+Once started, the editor is accessible on port `8080` of your host.
+
+---
+
+## Reverse Proxy & HTTPS
+
+In production, place the Akko container behind a reverse proxy with HTTPS — such as **Caddy**, **Nginx**, **Traefik**, or **Cloudflare Tunnel**.
+
+:::caution[Avoid Mixed Content Errors]
+If the Akko web editor is served over `https://`, your `DAIANA_HOST` **must** also use `wss://` (or `https://`). Modern browsers block insecure `ws://` or `http://` connections from HTTPS pages (mixed content).
+:::
+
+<Tabs>
+  <TabItem label="Caddy">
+    ```text title="Caddyfile"
+    akko.example.com {
+        reverse_proxy 127.0.0.1:8080
+    }
+    ```
+  </TabItem>
+
+  <TabItem label="Nginx">
+    ```nginx title="/etc/nginx/sites-available/akko.example.com.conf"
+    server {
+        listen 80;
+        listen [::]:80;
+        server_name akko.example.com;
+
+        return 301 https://$host$request_uri;
+    }
+
+    server {
+        listen 443 ssl http2;
+        listen [::]:443 ssl http2;
+        server_name akko.example.com;
+
+        ssl_certificate     /etc/letsencrypt/live/akko.example.com/fullchain.pem;
+        ssl_certificate_key /etc/letsencrypt/live/akko.example.com/privkey.pem;
+        ssl_protocols       TLSv1.2 TLSv1.3;
+        ssl_ciphers         HIGH:!aNULL:!MD5;
+
+        location / {
+            proxy_pass http://127.0.0.1:8080;
+            proxy_http_version 1.1;
+            proxy_set_header Host $host;
+            proxy_set_header X-Real-IP $remote_addr;
+            proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+            proxy_set_header X-Forwarded-Proto $scheme;
+        }
+    }
+    ```
+  </TabItem>
+</Tabs>
+
+:::tip[Self-Hosted Daiana & CORS]
+If you connect Akko to a [self-hosted Daiana instance](/nookure-staff/self-hosting/daiana/) on a different domain, make sure CORS is enabled on Daiana (`ENABLE_CORS=true` and `CORS_ORIGINS=https://akko.example.com`).
+:::
+
+---
+
+## Configuring NookureStaff+
+
+Point NookureStaff+ to your self-hosted Akko editor in `plugins/NookureStaff/config.yml` (see [Paper Server Configs](/nookure-staff/configuration/paper-configs/) for the full reference):
+
+<Steps>
+1. Ensure the Akko module is enabled and set `akko.editor-url` to your self-hosted domain, keeping the `{roomId}` placeholder:
+
+   ```yaml title="plugins/NookureStaff/config.yml"
+   modules:
+     akko: true
+
+   akko:
+     # URL of your self-hosted Daiana relay server
+     server-url: https://daiana.example.com
+     # URL of your self-hosted Akko web editor (keep the {roomId} placeholder)
+     editor-url: https://akko.example.com/editor/{roomId}
+     telemetry-interval: 1
+   ```
+
+2. Reload or restart your Paper server so the updated configuration takes effect.
+
+3. In Minecraft, open a web editor session by running:
+
+   ```text
+   /staff editor
+   ```
+
+   NookureStaff+ connects to Daiana, creates a single-use room, and sends you a clickable link using your `akko.editor-url` (with `{roomId}` automatically replaced). Open the link in your browser and follow the authentication prompt (`/staff editor auth <key>`) if required.
+</Steps>
