@@ -81,6 +81,7 @@ export default defineConfig({
 						{
 							label: 'Migrations',
 							items: [
+								{ label: 'Upgrading from v1 to v2', slug: 'nookure-staff/migrations/v1-to-v2' },
 								{ label: 'Migrating from LiteBans', slug: 'nookure-staff/migrations/litebans' },
 							],
 						},

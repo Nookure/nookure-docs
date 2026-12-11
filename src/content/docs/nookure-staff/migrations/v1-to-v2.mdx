@@ -1,0 +1,44 @@
+---
+title: Upgrading from v1 to v2
+description: Guide to upgrading an existing NookureStaff 1.x installation to NookureStaff 2.0.0.
+---
+
+import { Steps } from '@astrojs/starlight/components';
+
+Upgrading from **NookureStaff 1.x** to **NookureStaff 2.0.0** is **automatic** — database schemas and existing configurations are migrated on startup without requiring manual SQL scripts or manual config rewrites.
+
+:::caution[Regenerate Default Inventories]
+If you want to use the new **2.0.0** GUI layouts and inventory templates properly, **delete the `plugins/NookureStaff/inventories/` folder** before starting your server. NookureStaff will automatically regenerate the updated inventory files on boot.
+:::
+
+---
+
+## Requirements Check
+
+Before upgrading, make sure your environment meets the **2.0.0** requirements:
+
+- **Java 25** or newer
+- **Paper 1.21+** (or Paper-based fork)
+- **Velocity 3.4.0+** (if running a proxy network)
+
+---
+
+## Upgrade Steps
+
+<Steps>
+1. **Stop your server(s)** and take a backup of `plugins/NookureStaff/` and your database (SQLite `database.db` or MySQL/MariaDB dump).
+
+2. **Replace the plugin JAR** with the universal **`NookureStaff-2.0.0.jar`** on both Paper servers and Velocity proxies (separate platform JARs are no longer needed).
+
+3. **(Recommended) Delete `plugins/NookureStaff/inventories/`** so the new 2.0.0 inventory templates are generated cleanly on startup.
+
+4. **Start your server(s).** Ebean will automatically apply all pending database migrations and update your configuration files.
+</Steps>
+
+---
+
+## What Happens Automatically
+
+- **Database Migrations:** All new tables and schema updates are applied automatically on first startup for both SQLite and MySQL/MariaDB.
+- **Configuration Files:** Existing settings are preserved while new 2.0.0 options are populated with their defaults.
+- **Runtime Libraries:** Heavy dependencies are downloaded and cached automatically on first startup so the plugin JAR stays lightweight.
