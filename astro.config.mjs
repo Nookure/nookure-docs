@@ -97,6 +97,7 @@ export default defineConfig({
 							label: 'Developers',
 							items: [
 								{ label: 'API Overview', slug: 'nookure-staff/developers/api-overview' },
+								{ label: 'Creating Addons', slug: 'nookure-staff/developers/addons' },
 								{ label: 'Player & Staff Wrappers', slug: 'nookure-staff/developers/player-wrappers' },
 								{ label: 'Staff Mode & Vanish API', slug: 'nookure-staff/developers/staff-mode-and-vanish' },
 								{ label: 'Punishments API', slug: 'nookure-staff/developers/punishments-api' },

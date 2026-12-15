@@ -1,0 +1,258 @@
+---
+title: Creating Addons
+description: Build first-class NookureStaff addons with Guice child injectors, custom modules, managed listeners/commands, Configurate configs, and isolated JAR classloading.
+---
+
+import { Tabs, TabItem } from '@astrojs/starlight/components';
+
+NookureStaff includes a dedicated **Addon System** (`plugins/NookureStaff/addons/*.jar`). Unlike standalone Bukkit plugins, NookureStaff addons get:
+
+- **Compile-time descriptor generation**: Annotate your main class with `@Addon` and NookureStaff's annotation processor generates `nookure-addon.json` automatically — no manual `addon.yml` or `addon.properties`.
+- **Google Guice Child Injector**: Every addon receives a dedicated child injector backed by NookureStaff's internal services (`PunishmentService`, `ChatHistoryService`, `ActionService`, `FreezeManager`, `PlayerWrapperManager`, `Akko`, etc.) plus any **custom Guice `Module`s** you declare via `@Addon(modules = ...)`.
+- **Automatic resource cleanup**: Listeners (`EventManager`, Bukkit/Paper `Listener`, and Akko `@AkkoListener`), commands (`Command`), and scheduled tasks (`context.scheduler()`) are tracked per addon and cleaned up automatically when disabled or reloaded.
+- **Topological dependency ordering & classloader isolation**: Declare required or optional dependencies on other addons or server plugins (`@AddonDependency`).
+
+---
+
+## Project Setup
+
+Configure `NookureStaff-API` as both `compileOnly` and `annotationProcessor` so `nookure-addon.json` is emitted into your compiled JAR.
+
+<Tabs>
+  <TabItem label="Gradle (Kotlin DSL)">
+    ```kotlin title="build.gradle.kts"
+    plugins {
+        java
+    }
+
+    java {
+        toolchain.languageVersion.set(JavaLanguageVersion.of(25))
+    }
+
+    repositories {
+        mavenCentral()
+        maven("https://repo.papermc.io/repository/maven-public/")
+        maven("https://repo.nookure.com/releases")
+    }
+
+    dependencies {
+        compileOnly("io.papermc.paper:paper-api:1.21.4-R0.1-SNAPSHOT")
+        compileOnly("com.nookure.staff:NookureStaff-API:2.+")
+        annotationProcessor("com.nookure.staff:NookureStaff-API:2.+")
+    }
+    ```
+  </TabItem>
+  <TabItem label="Maven">
+    ```xml title="pom.xml"
+    <repositories>
+        <repository>
+            <id>nookure-releases</id>
+            <url>https://repo.nookure.com/releases</url>
+        </repository>
+    </repositories>
+
+    <dependencies>
+        <dependency>
+            <groupId>com.nookure.staff</groupId>
+            <artifactId>NookureStaff-API</artifactId>
+            <version>2.+</version>
+            <scope>provided</scope>
+        </dependency>
+    </dependencies>
+
+    <build>
+        <plugins>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-compiler-plugin</artifactId>
+                <configuration>
+                    <annotationProcessorPaths>
+                        <path>
+                            <groupId>com.nookure.staff</groupId>
+                            <artifactId>NookureStaff-API</artifactId>
+                            <version>2.+</version>
+                        </path>
+                    </annotationProcessorPaths>
+                </configuration>
+            </plugin>
+        </plugins>
+    </build>
+    ```
+  </TabItem>
+</Tabs>
+
+---
+
+## Defining an Addon (`@Addon` & `NookureAddon`)
+
+Every addon JAR must contain **one** public, non-abstract class annotated with `@Addon`:
+
+| Attribute | Required | Description |
+|---|---|---|
+| `id` | Yes | Unique slug matching `^[a-z][a-z0-9_-]{1,63}$` (used for dependencies, `/nkstaff addons`, and data folder name). |
+| `version` | Yes | Addon version string (e.g. `"1.0.0"`). |
+| `name` | No | Human-readable display name (defaults to `id`). |
+| `authors` | No | List of author names. |
+| `description` | No | Short summary shown in `/nkstaff addons info <id>`. |
+| `url` | No | Project or homepage URL. |
+| `minApiVersion` | No | Minimum `NookureStaff-API` version required to load (e.g. `"2.0.0"`). |
+| `platforms` | No | Target platforms (`PAPER`, `VELOCITY`, or `COMMON`). Defaults to `{COMMON}`. |
+| `dependencies` | No | Array of `@AddonDependency(id, optional, plugin)` declarations. |
+| `modules` | No | Custom Guice `Module` classes installed into this addon's child injector. |
+| `listeners` | No | Listener classes instantiated by the addon injector and auto-registered/cleaned up. |
+| `commands` | No | `Command` subclasses instantiated by the addon injector and auto-registered/cleaned up. |
+
+Implementing `NookureAddon` is optional and provides four lifecycle hooks:
+
+- `onLoad()`: Runs after injection, before `listeners` and `commands` are registered.
+- `onEnable()`: Runs after listeners and commands are active.
+- `onReload()`: Runs when `/nkstaff reload` or `/nkstaff addons reload <id>` is executed.
+- `onDisable()`: Runs before listeners, commands, and `context.scheduler()` tasks are automatically cleaned up.
+
+---
+
+## Custom Guice Modules in the Child Injector
+
+You can bind your own services, HTTP clients, or Configurate configs directly into your addon's child injector by declaring `modules = { ... }` in `@Addon`.
+
+Module classes can define either a **no-arg constructor** or a constructor taking **`AddonContext`**, and `@Provides` methods can inject `AddonContext`, `@AddonDataFolder`, `@AddonLogger`, or any core NookureStaff service:
+
+```java title="WebhookAddonModule.java"
+package com.example.discord;
+
+import com.google.inject.AbstractModule;
+import com.google.inject.Provides;
+import com.google.inject.Singleton;
+import com.nookure.staff.api.addons.AddonContext;
+import com.nookure.staff.api.config.ConfigurationContainer;
+import java.io.IOException;
+
+public final class WebhookAddonModule extends AbstractModule {
+
+    @Override
+    protected void configure() {
+        bind(WebhookClient.class).to(HttpWebhookClient.class).in(Singleton.class);
+    }
+
+    @Provides
+    @Singleton
+    ConfigurationContainer<WebhookConfig> provideConfig(AddonContext context) throws IOException {
+        return context.loadConfig("config.yml", WebhookConfig.class);
+    }
+}
+```
+
+:::caution
+Do not re-bind types that NookureStaff already binds in the parent injector (such as `Logger` without `@AddonLogger`, `Scheduler`, or `PunishmentService`). Guice child injectors forbid overriding existing parent bindings. Use `@AddonLogger Logger` for your addon's prefixed logger and `context.scheduler()` for addon-scoped tasks.
+:::
+
+---
+
+## Complete Example Addon
+
+```java title="DiscordWebhooksAddon.java"
+package com.example.discord;
+
+import com.google.inject.Inject;
+import com.nookure.staff.api.Logger;
+import com.nookure.staff.api.addons.AddonContext;
+import com.nookure.staff.api.addons.NookureAddon;
+import com.nookure.staff.api.addons.annotations.Addon;
+import com.nookure.staff.api.addons.annotations.AddonDataFolder;
+import com.nookure.staff.api.addons.annotations.AddonDependency;
+import com.nookure.staff.api.addons.annotations.AddonLogger;
+import com.nookure.staff.api.config.ConfigurationContainer;
+import java.nio.file.Path;
+
+@Addon(
+    id = "discord-webhooks",
+    name = "Discord Webhooks",
+    version = "1.0.0",
+    authors = {"Lunna"},
+    description = "Forwards NookureStaff punishments to Discord",
+    minApiVersion = "2.0.0",
+    platforms = {Addon.AddonPlatform.PAPER},
+    dependencies = {
+        @AddonDependency(id = "PlaceholderAPI", optional = true, plugin = true)
+    },
+    modules = {WebhookAddonModule.class},
+    listeners = {
+        PunishmentWebhookListener.class,
+        PlayerJoinBukkitListener.class
+    },
+    commands = {WebhookTestCommand.class}
+)
+public final class DiscordWebhooksAddon implements NookureAddon {
+
+    private final AddonContext context;
+    private final Logger logger;
+    private final Path dataFolder;
+    private final ConfigurationContainer<WebhookConfig> config;
+    private final WebhookClient webhookClient;
+
+    @Inject
+    public DiscordWebhooksAddon(
+            AddonContext context,
+            @AddonLogger Logger logger,
+            @AddonDataFolder Path dataFolder,
+            ConfigurationContainer<WebhookConfig> config,
+            WebhookClient webhookClient) {
+        this.context = context;
+        this.logger = logger;
+        this.dataFolder = dataFolder;
+        this.config = config;
+        this.webhookClient = webhookClient;
+    }
+
+    @Override
+    public void onEnable() {
+        // Tasks scheduled via context.scheduler() are automatically cancelled on disable
+        context.scheduler().async(webhookClient::flushPending, 20L, 200L);
+        logger.info("Loaded config from " + dataFolder.resolve("config.yml"));
+    }
+
+    @Override
+    public void onReload() {
+        config.reload().join();
+        logger.info("Configuration reloaded.");
+    }
+
+    @Override
+    public void onDisable() {
+        webhookClient.close();
+    }
+}
+```
+
+---
+
+## Listeners, Commands, Configs & Resources
+
+### Auto-Detected Listener Types
+Any class listed in `@Addon(listeners = ...)` or registered dynamically via `context.registerListener(...)` supports any combination of:
+
+1. **NookureStaff events**: Methods annotated with `@NookSubscribe` (`PunishmentCreatedEvent`, `PlayerFreezeEvent`, `ChatMessagesRecordedEvent`, etc.).
+2. **Bukkit / Paper events**: Classes implementing `org.bukkit.event.Listener` with `@EventHandler`.
+3. **Akko transport listeners**: Methods annotated with `@AkkoListener` or classes implementing `DaianaListener`.
+
+All listeners registered through `@Addon` or `AddonContext` are instantiated with your addon's child injector and automatically unregistered on `disableAddon` or shutdown.
+
+### Scoped Injectables & Helpers
+Inside your addon, listeners, or commands you can inject:
+
+- `AddonContext` — access `loadConfig(...)`, `getResource(...)`, `saveDefaultResource(...)`, `scheduler()`, dynamic `registerListener`/`registerCommand`, and `getInjector()`.
+- `AddonContainer` / `AddonDescription` — runtime status and metadata.
+- `@AddonLogger Logger` (or `AddonLogger`) — logs prefixed with `[<addon-id>]`.
+- `@AddonDataFolder Path` / `@AddonDataFolder File` — points to `plugins/NookureStaff/addons/<addon-id>/`.
+
+---
+
+## Managing Addons at Runtime
+
+Administrators with `nookure.staff.admin` can inspect and control loaded addons in-game or from console:
+
+- `/nkstaff addons list` — lists all discovered addons with their status (`ENABLED`, `DISABLED`, `FAILED`), version, and authors.
+- `/nkstaff addons info <id>` — prints metadata, platforms, dependencies, and any load error cause.
+- `/nkstaff addons reload [id]` — calls `onReload()` and fires `AddonReloadEvent` for one or all enabled addons.
+- `/nkstaff addons disable <id>` — disables the addon and automatically cleans up its listeners, commands, and scheduled tasks.
+- `/nkstaff addons enable <id>` — re-enables a disabled addon with a fresh Guice child injector.
