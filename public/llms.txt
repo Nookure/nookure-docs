@@ -1,0 +1,65 @@
+# NookureStaff
+
+> NookureStaff is a modular staff management, moderation, auditing, and inventory recovery suite for Minecraft networks running Paper 1.21+ (primary focus / recommended, plus Folia in NookureStaff+) or Spigot 1.21+ alongside Velocity 3.4.0+ on Java 25. BungeeCord is not supported.
+
+NookureStaff is split into an open-source core edition (`NookureStaff` OSS, licensed under AGPLv3) and a paid edition (`NookureStaff+`). Built around Google Guice dependency injection, Ebean ORM 19 with HikariCP, Pebble XML GUI templates, and Adventure MiniMessage formatting, it lets server administrators enable only the modules they need and synchronize state across single servers or full proxy networks.
+
+Core features and technical capabilities:
+- **Staff Mode & Isolation (Free)**: Preserves staff inventories, restores state on exit, enforces `staff-mode-blocked-commands.yml`, renders actionbar HUDs, supports configurable hotbar/command items (`items.yml`), and provides live inventory (`/staff invsee`) and ender chest (`/staff enderchest`) inspection with silent container viewing.
+- **Vanish, Glow & TAB Integration (Free)**: Internal vanish synced across servers, entity glow customization (`glow.yml`), PlaceholderAPI placeholders, and TAB nametag hooks.
+- **Freeze & Screenshare (Free)**: Freezes suspects (`/freeze`) with timer pause support, isolated `/freezechat`, and clickable disconnect-punish alerts.
+- **Player List, Actions GUI & Notes (Free)**: GUI inspection of online players (`/player-list`), shift-right-click inspection, and persistent staff notes (`/note add|list|remove|toggle-show|inventory`).
+- **Staff Chat & Multi-Server Sync (Free)**: `/staffchat` (`/sc`) and `/staff channel <global|staff>`, synchronized across servers via Redis Pub/Sub, AES-256-GCM encrypted Velocity plugin messaging (`PM`), MySQL polling queues, or local-only (`NONE`) in `messenger.yml`.
+- **Punishments & Sanctions (`NookureStaff+`)**: Permanent/temporary Bans, IP-Bans, Mutes, IP-Mutes, Warns, and Kicks with silent `-s` flag, interactive `/punish` GUIs, Velocity pre-login enforcement, warning auto-escalation ladders, highstaff `/escalations` approvals, mandatory evidence deadlines with S3/MinIO/Cloudflare R2 presigned uploads (`/evidence`), `/dupeip` alt-account linking and approvals, LiteBans migration (`/nkstaff migrate litebans`), and granular permission protections.
+- **Inventory Snapshots & Rollback (`NookureStaff+`)**: GZIP-compressed inventory, armor, potion effect, and ender chest snapshots captured automatically on death, join, quit, world change, `/clear`, and staff edits, with preview/restoration modes (`/rollback history|preview|restore|purge`).
+- **Action Logger & Caching (`NookureStaff+`)**: Virtual-thread async database auditing (`ActionService`) and pluggable Caffeine (in-memory) or Redis (distributed) caching (`cache.yml`).
+- **Akko Web Viewer & Daiana Relay (`NookureStaff+`)**: Real-time web dashboard integration over Protobuf + WebSockets (`akko` + self-hosted `daiana` relay) for live server telemetry, action/punishment queries, remote sanctions, escalation approvals, and chat/staffchat history.
+- **Extensibility & Addons**: Official `NookureStaff-API` Maven artifact, Guice `Injector` via Bukkit `ServicesManager`, internal `EventManager` (`@NookSubscribe`), custom actions (`ActionRegistry`), and an isolated JAR addon system (`plugins/NookureStaff/addons/`, `@Addon`, APT-generated `nookure-addon.json`, custom Guice child modules, `/nkstaff addons`).
+
+Configuration quick-start:
+- **Requirements**: Java 25, Paper 1.21+ (recommended; primary PaperMC API focus, or Folia for `NookureStaff+`) or Spigot 1.21+, and optionally Velocity 3.4.0+.
+- **Paper config directory (`plugins/NookureStaff/`)**: `config.yml` (module toggles, database driver `SQLITE` or `MYSQL`, unique `serverName`, staff/module policies), `messages.yml` (MiniMessage templates), `commands.yml` (custom names, aliases, permissions, toggles), `items.yml` (staff hotbar items), `messenger.yml` (`REDIS`, `PM`, `MYSQL`, or `NONE`), `plugin-message.yml` (AES-256-GCM proxy secret), `cache.yml` (`CAFFEINE` or `REDIS`), `glow.yml`, `staff-mode-blocked-commands.yml`, `partial/note-messages.yml`, plus `punishment/config.yml` and `punishment/messages.yml`.
+- **Velocity config directory (`plugins/nookurestaff/`)**: `velocity.yml` (shared MySQL/MariaDB credentials and proxy punishment enforcement), `cache.yml`, and `punishment/{config,messages}.yml`.
+- **Network requirement**: Standalone single servers can use `SQLITE`; multi-server networks and Velocity proxy enforcement must point all nodes to a shared `MYSQL` (or MariaDB) database with a unique `serverName` per Paper backend.
+- **First setup**: Drop `NookureStaff-<version>.jar` into `plugins/`, start the server to generate configs, grant `nookure.staff.*` (or `nookure.staff.admin` for `/nkstaff reload`, `/nkstaff addons`, `/nkstaff migrate`), configure `config.yml`, and reload with `/nkstaff reload`.
+
+## Documentation
+
+- [NookureStaff Overview](https://docs.nookure.com/nookure-staff/): Overview of NookureStaff OSS and NookureStaff+ modules and architecture.
+- [NookureStaff vs NookureStaff+](https://docs.nookure.com/nookure-staff/editions-comparison/): Full feature comparison matrix between the free OSS edition and NookureStaff+.
+- [Installation Guide](https://docs.nookure.com/nookure-staff/getting-started/installation/): Java 25, Paper 1.21+ (recommended) / Spigot 1.21+, Velocity 3.4.0+ requirements and standalone vs. network setup steps.
+- [Database & Cache](https://docs.nookure.com/nookure-staff/getting-started/database-and-cache/): SQLite vs. MySQL/MariaDB setup (Ebean ORM 19 / HikariCP) and Caffeine vs. Redis caching (`cache.yml`).
+- [Network Synchronization](https://docs.nookure.com/nookure-staff/getting-started/network-sync/): Configuring cross-server sync via Redis Pub/Sub, encrypted Velocity plugin messaging, or MySQL polling (`messenger.yml`).
+- [Staff Mode & Hotbar Items](https://docs.nookure.com/nookure-staff/features/staff-mode/): Staff Mode isolation, inventory preservation, blocked commands, and `/staff` workflow.
+- [Punishments & Moderation](https://docs.nookure.com/nookure-staff/features/moderation-and-punishments/): Sanctions engine, `/punish` GUIs, IP sanctions, silent flags, and proxy enforcement.
+- [Warnings, Escalations & Evidence](https://docs.nookure.com/nookure-staff/features/warnings-and-evidence/): Auto-escalation ladders, `/escalations` highstaff approvals, and mandatory evidence policy (`/evidence` & S3).
+- [Inventory Rollback](https://docs.nookure.com/nookure-staff/features/inventory-and-rollback/): Snapshot triggers, preview GUIs, and restoration modes (`/rollback`).
+- [Self-Hosting Akko & Daiana](https://docs.nookure.com/nookure-staff/self-hosting/akko/): Deploying the Akko web viewer and self-hosted Daiana WebSocket relay.
+- [LiteBans Migration](https://docs.nookure.com/nookure-staff/migrations/litebans/): Importing players, bans, mutes, warnings, kicks, and alt links from LiteBans (`/nkstaff migrate litebans`).
+
+## Configuration & Reference
+
+- [Configuration Overview](https://docs.nookure.com/nookure-staff/configuration/overview/): Complete configuration file tree and MiniMessage formatting syntax.
+- [Paper Server Configs](https://docs.nookure.com/nookure-staff/configuration/paper-configs/): Detailed reference for `config.yml`, `items.yml`, `messenger.yml`, `glow.yml`, and `commands.yml`.
+- [Punishments Configs](https://docs.nookure.com/nookure-staff/configuration/punishment-configs/): Sanction templates, durations, auto-escalation rules, evidence deadlines, and ban/mute screens.
+- [Velocity Proxy Configs](https://docs.nookure.com/nookure-staff/configuration/velocity-configs/): Configuring `velocity.yml` and proxy-level cache/punishment files.
+- [Commands Reference](https://docs.nookure.com/nookure-staff/reference/commands/): Complete table of commands, subcommands, aliases, and permissions.
+- [Permissions Reference](https://docs.nookure.com/nookure-staff/reference/permissions/): Granular permission nodes across all modules.
+- [Placeholders (PAPI)](https://docs.nookure.com/nookure-staff/reference/placeholders/): Available PlaceholderAPI placeholders for staff status, vanish, and counts.
+
+## Developers
+
+- [Developer API Overview](https://docs.nookure.com/nookure-staff/developers/api-overview/): Maven/Gradle setup (`repo.nookure.com`) and accessing the Guice `Injector` via `ServicesManager`.
+- [Creating Addons](https://docs.nookure.com/nookure-staff/developers/addons/): Building isolated NookureStaff addons with `@Addon`, custom Guice child modules, `AddonContext`, and `/nkstaff addons`.
+- [Player & Staff Wrappers](https://docs.nookure.com/nookure-staff/developers/player-wrappers/): Working with `PlayerWrapper`, `StaffPlayerWrapper`, and wrapper managers.
+- [Punishments & Actions API](https://docs.nookure.com/nookure-staff/developers/punishments-api/): Programmatic access to `PunishmentService`, `ActionRegistry`, and `EventManager`.
+- [Events Reference](https://docs.nookure.com/nookure-staff/developers/events/): Available `EventManager` events (`@NookSubscribe`) for moderation, staff mode, freeze, actions, and addons.
+
+## Links
+
+- [NookureStaff Website](https://staff.nookure.com/): Official NookureStaff product homepage and overview.
+- [Nookure Docs](https://docs.nookure.com/): Official documentation portal.
+- [BuiltByBit (NookureStaff+)](https://builtbybit.com/resources/nookure-staff-staffmode-staff-utils.25460/): Store page for purchasing NookureStaff+.
+- [Discord Community](https://discord.nookure.com/): Official support server and community.
+- [GitHub](https://github.com/nookure): Nookure repositories and open-source code.
+- [Javadocs (Releases)](https://repo.nookure.com/javadoc/releases/com/nookure/staff/NookureStaff-API/latest): Published API documentation for `NookureStaff-API`.
