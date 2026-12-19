@@ -53,11 +53,11 @@ NookureStaff is built for cutting-edge Java and Minecraft platforms. Please revi
       2. **Velocity Proxy**:
          - Place `NookureStaff-xxx.jar` into your proxy's `plugins/` directory.
          - Start the proxy to generate `plugins/nookurestaff/velocity.yml`.
-         - Configure your MySQL database credentials in `velocity.yml`.
+         - Configure your MySQL database credentials in `config.yml`.
       3. **Paper Backends**:
          - Place `NookureStaff-xxx.jar` into each Paper server's `plugins/` folder.
          - In `plugins/NookureStaff/config.yml`, configure the `database` section to connect to the same shared MySQL database.
-         - Set a unique `serverName` for each backend server (e.g., `survival-1`, `lobby`).
+         - Set a unique `serverName` for each backend server (e.g., `survival`, `lobby`).
       4. **Network Messenger**:
          - In `plugins/NookureStaff/messenger.yml`, configure your synchronization bus (`REDIS`, `PM` for Velocity Plugin Messaging, or `MYSQL`). See the **[Choosing a Messenger](/nookure-staff/getting-started/network-sync/)** guide to pick the best option for your network.
       5. Restart your proxy and backend servers.
