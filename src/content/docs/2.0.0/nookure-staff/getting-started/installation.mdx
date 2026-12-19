@@ -18,9 +18,10 @@ NookureStaff is built for cutting-edge Java and Minecraft platforms. Please revi
 
 * **Java Runtime**: **Java 25** (source and bytecode compatibility require Java 25).
 * **Backend Server Platform**:
-  * **Paper 1.21+** (or modern forks maintaining Paper's modern plugin loader).
-  * :::danger[Spigot is NOT supported]
-    NookureStaff relies on Paper's modern `StaffPaperPluginLoader`, `paper-plugin.yml`, `AsyncChatEvent`, and async scheduler contracts. Standard Spigot or CraftBukkit servers cannot load this plugin.
+  * **Paper 1.21+ (Recommended)** — primary target platform for NookureStaff.
+  * **Spigot 1.21+ (Supported)** — supported via Bukkit/Spigot compatibility.
+  * :::note[Spigot Compatibility]
+    Spigot 1.21+ is supported, however NookureStaff is primarily focused on the **PaperMC API**. Running **Paper** (or compatible Paper forks) is strongly recommended for the best performance, native Adventure/MiniMessage integration, `AsyncChatEvent`, Paper's modern plugin loader, and Folia support in **NookureStaff+**.
     :::
 * **Proxy Gateway (Optional for Networks)**:
   * **Velocity 3.4.0+**
